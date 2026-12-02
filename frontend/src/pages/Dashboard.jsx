@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import '../App.css';
 import {
   Plus,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import ApplicationCard, { STATUS_CONFIG } from '../components/ApplicationCard';
 import ApplicationModal from '../components/ApplicationModal';
+import AlertDialog from '../components/AlertDialog';
 import { authService, applicationsService } from '../services/api';
 
 /**
@@ -26,11 +27,50 @@ export default function Dashboard({ user, onLogout }) {
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingApplication, setEditingApplication] = useState(null);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [notification, setNotification] = useState(null);
 
   // Estados de Drag & Drop
   const [draggedCardId, setDraggedCardId] = useState(null);
   const [dragOverCardId, setDragOverCardId] = useState(null);
+
+  // Estado e Referência para o Header Flutuante (transição suave quando o scroll passa do topo)
+  const [isHeaderScrolled, setIsHeaderScrolled] = useState(false);
+  const headerSentinelRef = useRef(null);
+
+  useEffect(() => {
+    const sentinel = headerSentinelRef.current;
+    if (!sentinel) return;
+
+    const updateFromScroll = () => {
+      const rect = sentinel.getBoundingClientRect();
+      setIsHeaderScrolled(rect.top < 0 || window.scrollY > 24);
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsHeaderScrolled(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      {
+        root: null,
+        threshold: 0
+      }
+    );
+
+    observer.observe(sentinel);
+    window.addEventListener('scroll', updateFromScroll, { passive: true });
+    updateFromScroll();
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', updateFromScroll);
+    };
+  }, []);
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // Carrega as candidaturas do usuário ao montar e ordena por prioridade ordinal
   const loadApplications = async () => {
@@ -47,9 +87,16 @@ export default function Dashboard({ user, onLogout }) {
         return new Date(b.createdAt) - new Date(a.createdAt);
       });
 
-      // Normaliza prioridades ordinais 1..N
+      // Normaliza prioridades ordinais 1..N e mapeia role a partir de description
       const normalized = sorted.map((app, idx) => ({
         ...app,
+        role: app.role || app.description || '',
+        workModel: app.workModel || 'Home Office',
+        locationType: app.locationType || 'Presencial',
+        contractType: app.contractType || 'Tempo integral',
+        area: app.area || 'Desenvolvimento',
+        companySize: app.companySize || 'Empresa Grande',
+        location: app.location || 'Brasília - DF',
         priority: idx + 1
       }));
 
@@ -73,28 +120,62 @@ export default function Dashboard({ user, onLogout }) {
     }, 3500);
   };
 
-  // Salvar (Criar ou Atualizar)
+  // Salvar (Criar ou Atualizar) — Opção 2: Sanitiza o payload para enviar apenas os campos aceitos pelo backend atual
   const handleSaveApplication = async (formData) => {
     try {
+      // 1. Formata a URL adicionando https:// se necessário
+      let formattedUrl = formData.url ? formData.url.trim() : '';
+      if (formattedUrl && !/^https?:\/\//i.test(formattedUrl)) {
+        formattedUrl = `https://${formattedUrl}`;
+      }
+
+      // 2. Extrai o cargo e mapeia para description
+      const roleText = (formData.role || formData.description || '').trim();
+
       if (editingApplication) {
-        // Atualiza
-        const updated = await applicationsService.update(editingApplication.id, formData);
+        // Payload estritamente compatível com ALLOWED_FIELDS do backend
+        const updatePayload = {
+          company: formData.company.trim(),
+          description: roleText || formData.company.trim(),
+          status: formData.status || 'IN_PROGRESS',
+          ...(formData.priority !== undefined && { priority: Number(formData.priority) }),
+          ...(formattedUrl ? { url: formattedUrl } : { url: null })
+        };
+
+        const updated = await applicationsService.update(editingApplication.id, updatePayload);
         setApplications((prev) =>
-          prev.map((app) => (app.id === editingApplication.id ? { ...app, ...formData, ...updated.data } : app))
+          prev.map((app) =>
+            app.id === editingApplication.id
+              ? {
+                  ...app,
+                  ...formData,
+                  role: roleText,
+                  url: formattedUrl,
+                  ...(updated.data || {})
+                }
+              : app
+          )
         );
         showNotification('success', 'Candidatura atualizada com sucesso!');
       } else {
-        // Nova candidatura: atribui a próxima prioridade ordinal
+        // Nova candidatura: atribui a próxima prioridade ordinal e filtra campos
         const newPriority = applications.length + 1;
-        const payload = {
-          ...formData,
-          priority: newPriority
+        const createPayload = {
+          company: formData.company.trim(),
+          description: roleText || formData.company.trim(),
+          status: formData.status || 'IN_PROGRESS',
+          priority: newPriority,
+          ...(formattedUrl ? { url: formattedUrl } : {})
         };
-        const created = await applicationsService.create(payload);
-        const newApp = created.data || {
-          id: Date.now().toString(),
-          ...payload,
-          createdAt: new Date()
+
+        const created = await applicationsService.create(createPayload);
+        const newApp = {
+          ...formData,
+          role: roleText,
+          url: formattedUrl,
+          ...(created.data || {}),
+          id: created.data?.id || Date.now().toString(),
+          createdAt: created.data?.createdAt || new Date()
         };
         setApplications((prev) => [...prev, newApp]);
         showNotification('success', 'Candidatura adicionada com sucesso!');
@@ -181,22 +262,31 @@ export default function Dashboard({ user, onLogout }) {
     }
   };
 
-  // Excluir candidatura
-  const handleDeleteApplication = async (id) => {
-    if (!window.confirm('Tem certeza de que deseja excluir esta candidatura?')) return;
+  // Abre o alerta de confirmação para exclusão
+  const handleDeleteApplication = (id) => {
+    setDeleteTargetId(id);
+  };
 
+  // Executa a exclusão após confirmação no AlertDialog
+  const confirmDeleteApplication = async () => {
+    if (!deleteTargetId) return;
+
+    setIsDeleting(true);
     try {
-      await applicationsService.remove(id);
-      const remaining = applications.filter((app) => app.id !== id);
+      await applicationsService.remove(deleteTargetId);
+      const remaining = applications.filter((app) => app.id !== deleteTargetId);
       // Renormaliza prioridades após remoção
       const renormalized = remaining.map((app, idx) => ({
         ...app,
         priority: idx + 1
       }));
       setApplications(renormalized);
+      setDeleteTargetId(null);
       showNotification('success', 'Candidatura excluída.');
     } catch (err) {
       showNotification('error', err.message || 'Erro ao excluir candidatura.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -233,36 +323,58 @@ export default function Dashboard({ user, onLogout }) {
   });
 
   return (
-    <div className="dashboard-container">
-      {/* Top Header — Logo sem a tagline-badge */}
-      <header className="dashboard-header">
-        <div className="logo-group">
-          <img src="/manta-logo.png" alt="Manta Logo" className="logo-image" />
-          <span className="logo-text">Manta</span>
-        </div>
+    <>
+      {/* Animação ASCII da Arraia em loop no background (.mp4 com baixa opacidade e blend transparente) */}
+      <div className="dashboard-bg-video-layer" aria-hidden="true">
+        <video
+          className="dashboard-bg-video"
+          src="/mantaray-ascii.mp4"
+          autoPlay
+          loop
+          muted
+          playsInline
+          disablePictureInPicture
+          preload="auto"
+        />
+      </div>
 
-        <div className="user-profile-controls">
-          <div className="user-info-pill">
-            {user?.picture ? (
-              <img src={user.picture} alt={user.name || 'Foto'} className="header-avatar" />
-            ) : (
-              <div className="header-avatar-placeholder">
-                {(user?.name || user?.email || 'M').charAt(0).toUpperCase()}
-              </div>
-            )}
-            <span className="user-display-name">{user?.name || user?.email}</span>
+      <div className="dashboard-container">
+        {/* Sentinela invisível para detectar quando o scroll sai do topo */}
+        <div ref={headerSentinelRef} className="header-scroll-sentinel" aria-hidden="true" />
+
+        {/* Header único com transição suave do estado estático para flutuante */}
+        <header className={`dashboard-header ${isHeaderScrolled ? 'is-floating' : ''}`}>
+          <div
+            className="logo-group"
+            onClick={isHeaderScrolled ? scrollToTop : undefined}
+            title={isHeaderScrolled ? 'Manta — Voltar ao topo' : undefined}
+          >
+            <img src="/manta-logo.png" alt="Manta Logo" className="logo-image" />
+            <span className="logo-text">Manta</span>
           </div>
 
-          <button
-            onClick={handleSignout}
-            className="action-icon-btn logout-header-btn"
-            title="Sair da conta"
-          >
-            <LogOut size={16} />
-            <span>Sair</span>
-          </button>
-        </div>
-      </header>
+          <div className="user-profile-controls">
+            <div className="user-info-pill">
+              {user?.picture ? (
+                <img src={user.picture} alt={user.name || 'Foto'} className="header-avatar" />
+              ) : (
+                <div className="header-avatar-placeholder">
+                  {(user?.name || user?.email || 'M').charAt(0).toUpperCase()}
+                </div>
+              )}
+              <span className="user-display-name">{user?.name || user?.email}</span>
+            </div>
+
+            <button
+              onClick={handleSignout}
+              className="action-icon-btn logout-header-btn"
+              title="Sair da conta"
+            >
+              <LogOut size={16} />
+              <span>Sair</span>
+            </button>
+          </div>
+        </header>
 
       {/* Hero & Controls Section */}
       <section className="dashboard-toolbar-section">
@@ -270,7 +382,7 @@ export default function Dashboard({ user, onLogout }) {
           <div>
             <h1 className="dashboard-page-title">Suas Candidaturas</h1>
             <p className="dashboard-page-desc">
-              Gerencie seus processos seletivos. Arraste os cards para reorganizar a prioridade (#1, #2...).
+              Gerencie seus processos seletivos. Arraste os cards para reorganizar a prioridade.
             </p>
           </div>
 
@@ -424,6 +536,24 @@ export default function Dashboard({ user, onLogout }) {
         applicationToEdit={editingApplication}
       />
 
+      {/* Alerta de Confirmação de Exclusão */}
+      <AlertDialog
+        isOpen={Boolean(deleteTargetId)}
+        title="Excluir candidatura"
+        message={(() => {
+          const target = applications.find((app) => app.id === deleteTargetId);
+          if (!target) return 'Tem certeza de que deseja excluir esta candidatura? Esta ação não pode ser desfeita.';
+          const roleName = target.role || target.description || 'esta vaga';
+          return `Tem certeza de que deseja excluir a candidatura para "${roleName}" em "${target.company}"? Esta ação não pode ser desfeita.`;
+        })()}
+        confirmText="Excluir"
+        cancelText="Cancelar"
+        variant="danger"
+        isLoading={isDeleting}
+        onConfirm={confirmDeleteApplication}
+        onCancel={() => !isDeleting && setDeleteTargetId(null)}
+      />
+
       {/* Page Footer */}
       <footer className="site-footer" style={{ marginTop: '60px' }}>
         <span>© 2026 Manta — Gerenciador de Candidaturas. Todos os direitos reservados.</span>
@@ -433,6 +563,7 @@ export default function Dashboard({ user, onLogout }) {
           <a href="#idioma" onClick={(e) => e.preventDefault()}>PT-BR</a>
         </div>
       </footer>
-    </div>
+      </div>
+    </>
   );
 }

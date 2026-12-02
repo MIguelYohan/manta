@@ -12,15 +12,117 @@
   padding: 28px 48px;
   max-width: 1560px;
   margin: 0 auto;
+  position: relative;
+  z-index: 1;
 }
 
-/* Header do Dashboard */
+/* Camada de Background com Vídeo ASCII da Arraia em Loop
+   mix-blend-mode: screen na própria camada garante que o preto (#000) do .mp4
+   fique 100% transparente e se mescle diretamente ao fundo #111215 + radar */
+.dashboard-bg-video-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  mix-blend-mode: screen;
+}
+
+.dashboard-bg-video {
+  width: min(85vw, 760px);
+  max-height: 88vh;
+  object-fit: contain;
+  opacity: 0.11;
+  filter: brightness(1.05) contrast(1.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-bg-video {
+    opacity: 0.05;
+  }
+}
+
+/* Sentinela invisível para transição do header */
+.header-scroll-sentinel {
+  position: relative;
+  height: 1px;
+  width: 100%;
+  margin-bottom: -1px;
+  pointer-events: none;
+}
+
+/* Header do Dashboard com transição suave de estático para ilha flutuante */
 .dashboard-header {
+  position: sticky;
+  top: 14px;
+  z-index: 100;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-bottom: 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 4px 0 24px;
+  border: 1px solid transparent;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  background: transparent;
+  transition:
+    background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    padding 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    backdrop-filter 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dashboard-header .logo-text {
+  display: inline-block;
+  max-width: 140px;
+  opacity: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.25s ease,
+    margin-left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dashboard-header.is-floating {
+  background: rgba(18, 20, 25, 0.85);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-color: rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  padding: 10px 24px;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 2px 14px rgba(255, 255, 255, 0.02);
+}
+
+.dashboard-header.is-floating:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.dashboard-header.is-floating .logo-text {
+  max-width: 0;
+  opacity: 0;
+  margin-left: -12px;
+  pointer-events: none;
+}
+
+.dashboard-header.is-floating .logo-image {
+  height: 30px;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dashboard-header.is-floating .logo-group:hover .logo-image {
+  transform: scale(1.08);
 }
 
 .user-profile-controls {
@@ -741,6 +843,10 @@
     padding: 20px;
   }
 
+  .dashboard-header.is-floating {
+    padding: 8px 16px;
+  }
+
   .toolbar-top {
     flex-direction: column;
     align-items: flex-start;
@@ -754,4 +860,168 @@
   .modal-grid-3 {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==========================================================================
+   Componente de Alerta / Confirmação (<dialog> nativo)
+   ========================================================================== */
+
+dialog.manta-alert-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.manta-alert-dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.manta-alert-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: 440px;
+  width: calc(100% - 32px);
+  color: var(--text-primary);
+  overflow: visible;
+}
+
+.manta-alert-dialog[open] {
+  animation: alertDialogIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes alertDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.alert-dialog-card {
+  background: rgba(24, 25, 29, 0.96);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.alert-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.alert-title-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.alert-icon-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.alert-icon-danger {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.32);
+  color: #f87171;
+}
+
+.alert-icon-warning {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #fbbf24;
+}
+
+.alert-icon-info {
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.32);
+  color: #60a5fa;
+}
+
+.alert-dialog-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.alert-dialog-message {
+  font-size: 0.925rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.alert-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.alert-confirm-btn {
+  border: none;
+  padding: 11px 20px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.alert-confirm-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.alert-confirm-danger {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+.alert-confirm-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.3);
+  color: #ffffff;
+}
+
+.alert-confirm-warning {
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+}
+
+.alert-confirm-warning:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.32);
+  color: #ffffff;
+}
+
+.alert-confirm-info {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+}
+
+.alert-confirm-info:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
 }

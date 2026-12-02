@@ -276,14 +276,6 @@ export default function ApplicationCard({
           </span>
         )}
 
-        {/* Porte da Empresa */}
-        {application.companySize && (
-          <span className="attr-pill attr-gray">
-            <Users size={13} />
-            <span>{application.companySize}</span>
-          </span>
-        )}
-
         {/* Localização */}
         {application.location && (
           <span className="attr-pill attr-gray">
@@ -306,21 +298,6 @@ export default function ApplicationCard({
             <Database size={13} />
             <span>{application.tech2}</span>
           </span>
-        )}
-
-        {/* Website / Link */}
-        {application.url && (
-          <a
-            href={application.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="attr-pill attr-gray attr-link"
-          >
-            <Globe size={13} />
-            <span className="truncate-url">
-              {application.url.replace(/^https?:\/\//, '')}
-            </span>
-          </a>
         )}
       </div>
 

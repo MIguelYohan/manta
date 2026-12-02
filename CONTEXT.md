@@ -255,6 +255,10 @@ manta/
     - `contractType` (Tipo de contrato: Tempo integral, Meio período, PJ, CLT).
     - `location` (Localização da vaga, ex: "Brasília - DF").
 - Upload e gerenciamento de arquivos de currículo (no momento, a candidatura armazena apenas uma URL de currículo).
+- **Interface do Dashboard e Header Flutuante:**
+  - Header estático no topo com branding completo.
+  - Header flutuante em ilha com glassmorphism ativado automaticamente via `IntersectionObserver` quando o scroll ultrapassa o header estático.
+  - No estado flutuante, o texto `logo-text` é excluído mantendo a logo visual compacta e os controles de perfil/logout intactos.
 - **Gerenciamento de Prioridades via Drag & Drop:**
   - As candidaturas agora utilizam ordenação ordinal (`#1`, `#2`, `#3`, ...) diretamente no grid.
   - A prioridade é reordenada arrastando e soltando os cartões (HTML5 Drag and Drop), sincronizando os números com a API.
@@ -267,6 +271,7 @@ manta/
 
 ## 8. Decisões Pendentes
 
-- Definir migração do schema do Prisma para inclusão dos campos nativos de `role`, `workModel`, `contractType`, `location` e `tags` no MongoDB.
+- Definir migração do schema do Prisma para inclusão dos campos nativos de `role`, `workModel`, `contractType`, `location` no MongoDB.
+- Definir melhor os diferentes tipos de status
 - Definir modelo de prioridades.
 - Definir integração com plataformas externas.
