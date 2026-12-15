@@ -201,7 +201,7 @@
 }
 
 .dashboard-page-title {
-  font-size: 2.2rem;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
   font-weight: 700;
   letter-spacing: -0.025em;
   color: var(--text-primary);
@@ -366,7 +366,7 @@
 
 .applications-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
   gap: 28px;
 }
 
@@ -383,8 +383,10 @@
   backdrop-filter: blur(14px);
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   min-height: 440px;
+  min-width: 0;
   cursor: grab;
   position: relative;
+  user-select: none;
 }
 
 .manta-app-card:active {
@@ -473,6 +475,38 @@
   user-select: none;
 }
 
+.priority-step-controls {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: 2px;
+}
+
+.priority-step-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  border-radius: 4px;
+  width: 22px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.priority-step-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+}
+
+.priority-step-btn:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
 .drag-handle-icon {
   color: var(--text-muted);
   opacity: 0.35;
@@ -496,13 +530,15 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .title-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
+  min-width: 0;
 }
 
 .role-link {
@@ -511,6 +547,7 @@
   gap: 8px;
   color: var(--text-primary);
   transition: opacity 0.2s;
+  min-width: 0;
 }
 
 .role-link:hover {
@@ -524,6 +561,7 @@
   letter-spacing: -0.02em;
   color: var(--text-primary);
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .external-link-icon {
@@ -571,6 +609,11 @@
   font-size: 1.05rem;
   font-weight: 600;
   color: #d1d5db;
+  min-width: 0;
+}
+
+.company-name {
+  overflow-wrap: anywhere;
 }
 
 .date-info-row {
@@ -701,19 +744,34 @@
 }
 
 /* ==========================================================================
-   Modal de Candidatura (Nova / Editar)
+   Modal de Candidatura (Nova / Editar) — <dialog> nativo
    ========================================================================== */
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
+dialog.manta-form-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.manta-form-dialog::backdrop {
   background-color: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(6px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 20px;
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.manta-form-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: calc(100% - 32px);
+  max-width: 680px;
+  color: var(--text-primary);
+  overflow: visible;
+}
+
+.manta-form-dialog[open] {
+  animation: alertDialogIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .modal-content {
@@ -721,10 +779,13 @@
   border: 1px solid var(--card-border);
   border-radius: 20px;
   width: 100%;
-  max-width: 680px;
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.modal-text-input {
+  padding-left: 14px;
 }
 
 .modal-header {
@@ -837,10 +898,64 @@
   cursor: not-allowed;
 }
 
-/* Responsividade */
+/* Responsividade e Adaptação por Método de Entrada (Touch vs Mouse) */
+@media (hover: none) {
+  .manta-app-card:hover,
+  .status-tab:hover,
+  .btn-primary-add:hover,
+  .dashboard-header.is-floating:hover {
+    transform: none;
+  }
+
+  .manta-app-card {
+    cursor: default;
+  }
+}
+
+.manta-app-card:active,
+.btn-primary-add:active,
+.status-tab:active {
+  transform: scale(0.99);
+}
+
+@media (pointer: coarse) {
+  .drag-handle-icon {
+    display: none;
+  }
+
+  .priority-step-controls {
+    flex-direction: row;
+    gap: 6px;
+    margin-right: 4px;
+  }
+
+  .priority-step-btn {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 10px;
+  }
+
+  .action-icon-btn,
+  .modal-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    border-radius: 10px;
+  }
+
+  .status-tab,
+  .btn-primary-add,
+  .logout-header-btn,
+  .cancel-btn,
+  .save-btn,
+  .alert-confirm-btn {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 960px) {
   .dashboard-container {
-    padding: 20px;
+    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   }
 
   .dashboard-header.is-floating {
@@ -854,11 +969,81 @@
 
   .applications-grid {
     grid-template-columns: 1fr;
+    gap: 20px;
   }
 
   .modal-grid-2,
   .modal-grid-3 {
     grid-template-columns: 1fr;
+  }
+
+  /* Evita auto-zoom no iOS Safari ao focar inputs abaixo de 16px */
+  .text-input,
+  .select-input,
+  .search-input,
+  .notes-textarea {
+    font-size: 1rem;
+  }
+
+  .user-display-name {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .dashboard-container {
+    padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+
+  .user-display-name {
+    display: none;
+  }
+
+  .user-info-pill {
+    padding: 4px;
+  }
+
+  .btn-primary-add {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .manta-app-card {
+    padding: 20px;
+    min-height: auto;
+    gap: 16px;
+    border-radius: 20px;
+  }
+
+  .role-heading {
+    font-size: clamp(1.2rem, 4.5vw, 1.5rem);
+  }
+
+  .card-top-row {
+    flex-wrap: wrap;
+  }
+
+  .manta-form-dialog,
+  .manta-alert-dialog {
+    width: calc(100% - 20px);
+  }
+
+  .modal-form {
+    padding: 18px;
+  }
+
+  .modal-footer,
+  .alert-dialog-footer {
+    flex-direction: column-reverse;
+  }
+
+  .modal-footer button,
+  .alert-dialog-footer button {
+    width: 100%;
+    justify-content: center;
   }
 }
 

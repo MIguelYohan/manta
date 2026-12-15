@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import '../App.css';
+import React, { useState, useEffect } from 'react';
 import {
   Briefcase,
   Flame,
@@ -8,11 +7,7 @@ import {
   ExternalLink,
   Check,
   Tag,
-  Laptop,
-  Database,
-  Users,
   MapPin,
-  Globe,
   Trash2,
   Edit3,
   CheckCircle2,
@@ -21,7 +16,9 @@ import {
   Award,
   XCircle,
   MinusCircle,
-  GripVertical
+  GripVertical,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 
 /**
@@ -89,6 +86,9 @@ export default function ApplicationCard({
   onEdit,
   onDelete,
   onUpdateNotes,
+  onMovePriority,
+  isFirst,
+  isLast,
   onDragStartCard,
   onDragOverCard,
   onDropCard,
@@ -98,6 +98,11 @@ export default function ApplicationCard({
 }) {
   const [notes, setNotes] = useState(application.notes || '');
   const [isSavingNotes, setIsSavingNotes] = useState(false);
+
+  // Mantém o campo de notas sincronizado se os dados da vaga mudarem externamente
+  useEffect(() => {
+    setNotes(application.notes || '');
+  }, [application.id, application.notes]);
 
   // Status configuration
   const currentStatus = STATUS_CONFIG[application.status] || STATUS_CONFIG.IN_PROGRESS;
@@ -140,7 +145,9 @@ export default function ApplicationCard({
     }
     e.dataTransfer.setData('text/plain', application.id);
     e.dataTransfer.effectAllowed = 'move';
-    if (onDragStartCard) onDragStartCard(application.id);
+    if (onDragStartCard) {
+      requestAnimationFrame(() => onDragStartCard(application.id));
+    }
   };
 
   // Número ordinal de prioridade
@@ -151,6 +158,9 @@ export default function ApplicationCard({
       className={`manta-app-card ${isDragging ? 'is-dragging' : ''} ${isDragOver ? 'is-drag-over' : ''}`}
       draggable={true}
       onDragStart={handleDragStart}
+      onDragEnter={(e) => {
+        e.preventDefault();
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
@@ -158,7 +168,8 @@ export default function ApplicationCard({
       }}
       onDrop={(e) => {
         e.preventDefault();
-        if (onDropCard) onDropCard(application.id);
+        const sourceId = e.dataTransfer.getData('text/plain');
+        if (onDropCard) onDropCard(application.id, sourceId);
       }}
       onDragEnd={() => {
         if (onDragEndCard) onDragEndCard();
@@ -195,8 +206,32 @@ export default function ApplicationCard({
             <span>{currentStatus.label}</span>
           </div>
 
-          <div className="priority-container" title="Prioridade ordinal (arraste para alterar)">
-            <GripVertical size={16} className="drag-handle-icon" />
+          <div className="priority-container" title="Prioridade ordinal (arraste ou use as setas para reordenar)">
+            {onMovePriority && (
+              <div className="priority-step-controls">
+                <button
+                  type="button"
+                  className="priority-step-btn"
+                  onClick={() => onMovePriority(application.id, -1)}
+                  disabled={isFirst}
+                  aria-label={`Aumentar prioridade de ${roleTitle}`}
+                  title="Mover para cima"
+                >
+                  <ChevronUp size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="priority-step-btn"
+                  onClick={() => onMovePriority(application.id, 1)}
+                  disabled={isLast}
+                  aria-label={`Diminuir prioridade de ${roleTitle}`}
+                  title="Mover para baixo"
+                >
+                  <ChevronDown size={13} />
+                </button>
+              </div>
+            )}
+            <GripVertical size={16} className="drag-handle-icon" aria-hidden="true" />
             <span className="priority-indicator">#{displayPriority}</span>
           </div>
         </div>
@@ -213,11 +248,11 @@ export default function ApplicationCard({
               className="role-link"
               title="Acessar link da vaga"
             >
-              <h3 className="role-heading">{roleTitle}</h3>
-              <ExternalLink size={18} className="external-link-icon" />
+              <h2 className="role-heading">{roleTitle}</h2>
+              <ExternalLink size={18} className="external-link-icon" aria-hidden="true" />
             </a>
           ) : (
-            <h3 className="role-heading">{roleTitle}</h3>
+            <h2 className="role-heading">{roleTitle}</h2>
           )}
 
           {/* Menu de Ações rápidas */}
@@ -226,6 +261,7 @@ export default function ApplicationCard({
               type="button"
               className="action-icon-btn"
               onClick={() => onEdit(application)}
+              aria-label={`Editar ${roleTitle}`}
               title="Editar candidatura"
             >
               <Edit3 size={15} />
@@ -234,6 +270,7 @@ export default function ApplicationCard({
               type="button"
               className="action-icon-btn delete-btn"
               onClick={() => onDelete(application.id)}
+              aria-label={`Excluir ${roleTitle}`}
               title="Excluir candidatura"
             >
               <Trash2 size={15} />
@@ -281,22 +318,6 @@ export default function ApplicationCard({
           <span className="attr-pill attr-gray">
             <MapPin size={13} />
             <span>{application.location}</span>
-          </span>
-        )}
-
-        {/* Tech 1 (se existente) */}
-        {application.tech1 && (
-          <span className="attr-pill attr-gray">
-            <Laptop size={13} />
-            <span>{application.tech1}</span>
-          </span>
-        )}
-
-        {/* Tech 2 (se existente) */}
-        {application.tech2 && (
-          <span className="attr-pill attr-gray">
-            <Database size={13} />
-            <span>{application.tech2}</span>
           </span>
         )}
       </div>

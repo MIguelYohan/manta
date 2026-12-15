@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import '../App.css';
 import {
   Plus,
   Search,
-  Filter,
   LogOut,
   Briefcase,
   AlertCircle,
@@ -23,6 +21,7 @@ import { authService, applicationsService } from '../services/api';
 export default function Dashboard({ user, onLogout }) {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
@@ -38,6 +37,7 @@ export default function Dashboard({ user, onLogout }) {
   // Estado e Referência para o Header Flutuante (transição suave quando o scroll passa do topo)
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false);
   const headerSentinelRef = useRef(null);
+  const bgVideoRef = useRef(null);
 
   useEffect(() => {
     const sentinel = headerSentinelRef.current;
@@ -68,6 +68,38 @@ export default function Dashboard({ user, onLogout }) {
     };
   }, []);
 
+  // Limpa estados de arraste caso a janela perca foco durante o drag
+  useEffect(() => {
+    const clearDragState = () => {
+      setDraggedCardId(null);
+      setDragOverCardId(null);
+    };
+
+    window.addEventListener('blur', clearDragState);
+    return () => {
+      window.removeEventListener('blur', clearDragState);
+    };
+  }, []);
+
+  // Pausa o vídeo decorativo se o usuário preferir movimento reduzido
+  useEffect(() => {
+    const video = bgVideoRef.current;
+    if (!video || typeof window.matchMedia !== 'function') return;
+
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncMotionPreference = () => {
+      if (mediaQuery.matches) {
+        video.pause();
+      } else {
+        video.play().catch(() => {});
+      }
+    };
+
+    syncMotionPreference();
+    mediaQuery.addEventListener('change', syncMotionPreference);
+    return () => mediaQuery.removeEventListener('change', syncMotionPreference);
+  }, []);
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -76,6 +108,7 @@ export default function Dashboard({ user, onLogout }) {
   const loadApplications = async () => {
     try {
       setLoading(true);
+      setLoadError('');
       const res = await applicationsService.getAll();
       const rawList = res.data || [];
 
@@ -103,7 +136,13 @@ export default function Dashboard({ user, onLogout }) {
       setApplications(normalized);
     } catch (err) {
       console.error('Erro ao buscar candidaturas:', err);
-      showNotification('error', 'Não foi possível carregar as candidaturas.');
+      if (err.status === 401 && onLogout) {
+        onLogout();
+        return;
+      }
+      const message = err.message || 'Não foi possível carregar as candidaturas.';
+      setLoadError(message);
+      showNotification('error', message);
     } finally {
       setLoading(false);
     }
@@ -197,14 +236,15 @@ export default function Dashboard({ user, onLogout }) {
     }
   };
 
-  const handleCardDrop = async (targetId) => {
-    if (!draggedCardId || draggedCardId === targetId) {
+  const handleCardDrop = async (targetId, transferredSourceId) => {
+    const sourceId = transferredSourceId || draggedCardId;
+    if (!sourceId || sourceId === targetId) {
       setDraggedCardId(null);
       setDragOverCardId(null);
       return;
     }
 
-    const sourceIdx = applications.findIndex((a) => a.id === draggedCardId);
+    const sourceIdx = applications.findIndex((a) => a.id === sourceId);
     const targetIdx = applications.findIndex((a) => a.id === targetId);
 
     if (sourceIdx === -1 || targetIdx === -1) {
@@ -247,6 +287,39 @@ export default function Dashboard({ user, onLogout }) {
   const handleCardDragEnd = () => {
     setDraggedCardId(null);
     setDragOverCardId(null);
+  };
+
+  // Reordenação acessível por teclado/toque (botões de subir/descer prioridade)
+  const handleMovePriority = async (id, direction) => {
+    const sourceIdx = applications.findIndex((a) => a.id === id);
+    const targetIdx = sourceIdx + direction;
+    if (sourceIdx === -1 || targetIdx < 0 || targetIdx >= applications.length) return;
+
+    const reordered = [...applications];
+    const [moved] = reordered.splice(sourceIdx, 1);
+    reordered.splice(targetIdx, 0, moved);
+
+    const updated = reordered.map((app, idx) => ({
+      ...app,
+      priority: idx + 1
+    }));
+
+    setApplications(updated);
+
+    try {
+      const updates = updated
+        .filter((app) => {
+          const original = applications.find((a) => a.id === app.id);
+          return !original || original.priority !== app.priority;
+        })
+        .map((app) => applicationsService.update(app.id, { priority: app.priority }));
+
+      if (updates.length > 0) {
+        await Promise.allSettled(updates);
+      }
+    } catch (err) {
+      console.error('Erro ao sincronizar prioridades:', err);
+    }
   };
 
   // Atualizar apenas notas inline (ao sair do campo)
@@ -327,6 +400,7 @@ export default function Dashboard({ user, onLogout }) {
       {/* Animação ASCII da Arraia em loop no background (.mp4 com baixa opacidade e blend transparente) */}
       <div className="dashboard-bg-video-layer" aria-hidden="true">
         <video
+          ref={bgVideoRef}
           className="dashboard-bg-video"
           src="/mantaray-ascii.mp4"
           autoPlay
@@ -344,14 +418,16 @@ export default function Dashboard({ user, onLogout }) {
 
         {/* Header único com transição suave do estado estático para flutuante */}
         <header className={`dashboard-header ${isHeaderScrolled ? 'is-floating' : ''}`}>
-          <div
-            className="logo-group"
+          <button
+            type="button"
+            className="logo-group logo-btn"
             onClick={isHeaderScrolled ? scrollToTop : undefined}
-            title={isHeaderScrolled ? 'Manta — Voltar ao topo' : undefined}
+            title={isHeaderScrolled ? 'Manta — Voltar ao topo' : 'Manta'}
+            aria-label={isHeaderScrolled ? 'Manta — Voltar ao topo' : 'Manta'}
           >
             <img src="/manta-logo.png" alt="Manta Logo" className="logo-image" />
             <span className="logo-text">Manta</span>
-          </div>
+          </button>
 
           <div className="user-profile-controls">
             <div className="user-info-pill">
@@ -395,6 +471,8 @@ export default function Dashboard({ user, onLogout }) {
         {/* Notificações Flutuantes */}
         {notification && (
           <div
+            role={notification.type === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
             className={`notification-banner ${
               notification.type === 'error' ? 'notification-error' : 'notification-success'
             }`}
@@ -483,17 +561,30 @@ export default function Dashboard({ user, onLogout }) {
       {/* Grid de Candidaturas Quadradas com Drag & Drop */}
       <main className="cards-grid-main">
         {loading ? (
-          <div className="empty-state-box">
+          <div className="empty-state-box" role="status" aria-live="polite">
             <p style={{ color: 'var(--text-secondary)' }}>Carregando suas candidaturas...</p>
+          </div>
+        ) : loadError ? (
+          <div className="empty-state-box" role="alert">
+            <AlertCircle size={40} className="empty-icon" style={{ color: 'var(--error-text)' }} />
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#fff', marginBottom: '8px' }}>
+              Não foi possível carregar suas candidaturas
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', maxWidth: '420px', marginBottom: '20px', fontSize: '0.95rem' }}>
+              {loadError}
+            </p>
+            <button type="button" onClick={loadApplications} className="btn-primary-add">
+              <span>Tentar novamente</span>
+            </button>
           </div>
         ) : filteredApplications.length === 0 ? (
           <div className="empty-state-box">
             <Briefcase size={40} className="empty-icon" />
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#fff', marginBottom: '8px' }}>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#fff', marginBottom: '8px' }}>
               {applications.length === 0
                 ? 'Nenhuma candidatura cadastrada ainda'
                 : 'Nenhuma candidatura encontrada com os filtros atuais'}
-            </h3>
+            </h2>
             <p style={{ color: 'var(--text-secondary)', maxWidth: '420px', marginBottom: '20px', fontSize: '0.95rem' }}>
               {applications.length === 0
                 ? 'Comece agora adicionando a primeira vaga do seu processo seletivo para organizar seus próximos passos.'
@@ -516,6 +607,9 @@ export default function Dashboard({ user, onLogout }) {
                 onEdit={handleOpenEditModal}
                 onDelete={handleDeleteApplication}
                 onUpdateNotes={handleUpdateNotes}
+                onMovePriority={handleMovePriority}
+                isFirst={index === 0}
+                isLast={index === filteredApplications.length - 1}
                 onDragStartCard={handleCardDragStart}
                 onDragOverCard={handleCardDragOver}
                 onDropCard={handleCardDrop}
@@ -557,11 +651,7 @@ export default function Dashboard({ user, onLogout }) {
       {/* Page Footer */}
       <footer className="site-footer" style={{ marginTop: '60px' }}>
         <span>© 2026 Manta — Gerenciador de Candidaturas. Todos os direitos reservados.</span>
-        <div className="footer-nav">
-          <a href="#privacidade" onClick={(e) => e.preventDefault()}>Privacidade</a>
-          <a href="#termos" onClick={(e) => e.preventDefault()}>Termos de uso</a>
-          <a href="#idioma" onClick={(e) => e.preventDefault()}>PT-BR</a>
-        </div>
+        <span>PT-BR</span>
       </footer>
       </div>
     </>

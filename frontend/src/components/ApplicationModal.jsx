@@ -1,29 +1,33 @@
-import React, { useState, useEffect } from 'react';
-import '../App.css';
-import { X, Briefcase, Building, Link2, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useId, useRef } from 'react';
+import { X, AlertCircle } from 'lucide-react';
 import { STATUS_CONFIG } from './ApplicationCard';
 
+const INITIAL_FORM_DATA = {
+  company: '',
+  role: '',
+  url: '',
+  status: 'IN_PROGRESS',
+  workModel: 'Home Office',
+  locationType: 'Presencial',
+  contractType: 'Tempo integral',
+  area: 'Desenvolvimento',
+  companySize: 'Empresa Grande',
+  location: 'Brasília - DF'
+};
+
 /**
- * Modal simplificado para criação e edição de candidaturas
- * A prioridade é gerida exclusivamente via Drag-and-Drop no grid
- * Notas são editadas diretamente no cartão existente
+ * Modal nativo (<dialog>) para criação e edição de candidaturas
+ * A prioridade é gerida no grid; notas são editadas diretamente no cartão
  */
 export default function ApplicationModal({ isOpen, onClose, onSave, applicationToEdit }) {
-  const [formData, setFormData] = useState({
-    company: '',
-    role: '',
-    url: '',
-    status: 'IN_PROGRESS',
-    workModel: 'Home Office',
-    locationType: 'Presencial',
-    contractType: 'Tempo integral',
-    area: 'Desenvolvimento',
-    companySize: 'Empresa Grande',
-    location: 'Brasília - DF'
-  });
-
+  const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const dialogRef = useRef(null);
+  const pressedOutsideRef = useRef(false);
+  const titleId = useId();
+  const baseId = useId();
 
   useEffect(() => {
     if (applicationToEdit) {
@@ -40,23 +44,54 @@ export default function ApplicationModal({ isOpen, onClose, onSave, applicationT
         location: applicationToEdit.location || 'Brasília - DF'
       });
     } else {
-      setFormData({
-        company: '',
-        role: '',
-        url: '',
-        status: 'IN_PROGRESS',
-        workModel: 'Home Office',
-        locationType: 'Presencial',
-        contractType: 'Tempo integral',
-        area: 'Desenvolvimento',
-        companySize: 'Empresa Grande',
-        location: 'Brasília - DF'
-      });
+      setFormData(INITIAL_FORM_DATA);
     }
     setErrorMsg('');
   }, [applicationToEdit, isOpen]);
 
-  if (!isOpen) return null;
+  // Sincroniza abertura/fechamento nativo com showModal() / close()
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  const isPointerOutside = (e, dialog) => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    );
+  };
+
+  const handlePointerDown = (e) => {
+    const dialog = dialogRef.current;
+    if (!dialog || loading) return;
+    pressedOutsideRef.current = isPointerOutside(e, dialog);
+  };
+
+  const handlePointerUp = (e) => {
+    const dialog = dialogRef.current;
+    if (!dialog || loading) return;
+    if (pressedOutsideRef.current && isPointerOutside(e, dialog)) {
+      onClose?.();
+    }
+    pressedOutsideRef.current = false;
+  };
+
+  const handleCancel = (e) => {
+    e.preventDefault();
+    if (!loading) {
+      onClose?.();
+    }
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -69,18 +104,37 @@ export default function ApplicationModal({ isOpen, onClose, onSave, applicationT
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.company.trim()) {
+
+    const trimmedCompany = formData.company.trim();
+    if (!trimmedCompany) {
       setErrorMsg('O nome da empresa é obrigatório.');
       return;
+    }
+
+    if (trimmedCompany.length > 150) {
+      setErrorMsg('O nome da empresa deve ter no máximo 150 caracteres.');
+      return;
+    }
+
+    const trimmedUrl = formData.url.trim();
+    if (trimmedUrl) {
+      const normalizedUrl = /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`;
+      try {
+        const parsed = new URL(normalizedUrl);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          throw new Error('Protocolo inválido');
+        }
+      } catch {
+        setErrorMsg('Informe uma URL válida (ex: https://exemplo.com/vaga).');
+        return;
+      }
     }
 
     setLoading(true);
     try {
       await onSave({
         ...formData,
-        // O campo role é salvo em description no backend atual
-        description: formData.role.trim() || formData.company.trim(),
-        // Mantém a prioridade existente se estiver editando
+        description: formData.role.trim() || trimmedCompany,
         ...(applicationToEdit?.priority !== undefined && { priority: applicationToEdit.priority })
       });
       onClose();
@@ -92,51 +146,76 @@ export default function ApplicationModal({ isOpen, onClose, onSave, applicationT
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+    <dialog
+      ref={dialogRef}
+      className="manta-form-dialog"
+      aria-labelledby={titleId}
+      closedby={loading ? 'none' : 'any'}
+      onCancel={handleCancel}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+    >
+      <div className="modal-content">
         <div className="modal-header">
-          <h3 className="modal-title">
+          <h1 id={titleId} className="modal-title">
             {applicationToEdit ? 'Editar Candidatura' : 'Nova Candidatura'}
-          </h3>
-          <button type="button" onClick={onClose} className="modal-close-btn" title="Fechar modal">
+          </h1>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="modal-close-btn"
+            aria-label="Fechar modal"
+          >
             <X size={20} />
           </button>
         </div>
 
         {errorMsg && (
-          <div className="notification-banner notification-error" style={{ margin: '16px 24px 0' }}>
+          <div
+            role="alert"
+            className="notification-banner notification-error"
+            style={{ margin: '16px 24px 0' }}
+          >
             <AlertCircle size={16} />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="modal-form">
+        <form onSubmit={handleSubmit} className="modal-form" noValidate>
           {/* Linha 1: Cargo e Empresa */}
           <div className="modal-grid-2">
             <div className="field-group">
-              <label className="field-label">Cargo / Título da Vaga</label>
+              <label htmlFor={`${baseId}-role`} className="field-label">
+                Cargo / Título da Vaga
+              </label>
               <input
+                id={`${baseId}-role`}
                 type="text"
                 name="role"
                 value={formData.role}
                 onChange={handleChange}
                 placeholder="Ex: Desenvolvedor Full Stack"
-                className="text-input"
-                style={{ paddingLeft: '14px' }}
+                className="text-input modal-text-input"
+                maxLength={150}
+                autoFocus
                 required
               />
             </div>
 
             <div className="field-group">
-              <label className="field-label">Empresa *</label>
+              <label htmlFor={`${baseId}-company`} className="field-label">
+                Empresa *
+              </label>
               <input
+                id={`${baseId}-company`}
                 type="text"
                 name="company"
                 value={formData.company}
                 onChange={handleChange}
                 placeholder="Ex: Empresa Exemplo LTDA"
-                className="text-input"
-                style={{ paddingLeft: '14px' }}
+                className="text-input modal-text-input"
+                maxLength={150}
                 required
               />
             </div>
@@ -145,8 +224,11 @@ export default function ApplicationModal({ isOpen, onClose, onSave, applicationT
           {/* Linha 2: Status, Modelo de Trabalho e Tipo de Contrato */}
           <div className="modal-grid-3">
             <div className="field-group">
-              <label className="field-label">Status da Candidatura</label>
+              <label htmlFor={`${baseId}-status`} className="field-label">
+                Status da Candidatura
+              </label>
               <select
+                id={`${baseId}-status`}
                 name="status"
                 value={formData.status}
                 onChange={handleChange}
@@ -161,8 +243,11 @@ export default function ApplicationModal({ isOpen, onClose, onSave, applicationT
             </div>
 
             <div className="field-group">
-              <label className="field-label">Modelo de Trabalho</label>
+              <label htmlFor={`${baseId}-workModel`} className="field-label">
+                Modelo de Trabalho
+              </label>
               <select
+                id={`${baseId}-workModel`}
                 name="workModel"
                 value={formData.workModel}
                 onChange={handleChange}
@@ -175,8 +260,11 @@ export default function ApplicationModal({ isOpen, onClose, onSave, applicationT
             </div>
 
             <div className="field-group">
-              <label className="field-label">Tipo de Contrato</label>
+              <label htmlFor={`${baseId}-contractType`} className="field-label">
+                Tipo de Contrato
+              </label>
               <select
+                id={`${baseId}-contractType`}
                 name="contractType"
                 value={formData.contractType}
                 onChange={handleChange}
@@ -194,49 +282,57 @@ export default function ApplicationModal({ isOpen, onClose, onSave, applicationT
           {/* Linha 3: Área e Localização */}
           <div className="modal-grid-2">
             <div className="field-group">
-              <label className="field-label">Área de Atuação</label>
+              <label htmlFor={`${baseId}-area`} className="field-label">
+                Área de Atuação
+              </label>
               <input
+                id={`${baseId}-area`}
                 type="text"
                 name="area"
                 value={formData.area}
                 onChange={handleChange}
                 placeholder="Ex: Desenvolvimento"
-                className="text-input"
-                style={{ paddingLeft: '14px' }}
+                className="text-input modal-text-input"
+                maxLength={80}
               />
             </div>
 
             <div className="field-group">
-              <label className="field-label">Localização (Cidade - UF)</label>
+              <label htmlFor={`${baseId}-location`} className="field-label">
+                Localização (Cidade - UF)
+              </label>
               <input
+                id={`${baseId}-location`}
                 type="text"
                 name="location"
                 value={formData.location}
                 onChange={handleChange}
                 placeholder="Ex: Brasília - DF"
-                className="text-input"
-                style={{ paddingLeft: '14px' }}
+                className="text-input modal-text-input"
+                maxLength={80}
               />
             </div>
           </div>
 
           {/* Linha 4: Link da Vaga (URL) */}
           <div className="field-group">
-            <label className="field-label">Link da Vaga (URL)</label>
+            <label htmlFor={`${baseId}-url`} className="field-label">
+              Link da Vaga (URL)
+            </label>
             <input
+              id={`${baseId}-url`}
               type="url"
               name="url"
               value={formData.url}
               onChange={handleChange}
               placeholder="https://exemplo.com/vaga"
-              className="text-input"
-              style={{ paddingLeft: '14px' }}
+              className="text-input modal-text-input"
             />
           </div>
 
           {/* Botões do Modal */}
           <div className="modal-footer">
-            <button type="button" onClick={onClose} className="cancel-btn">
+            <button type="button" onClick={onClose} disabled={loading} className="cancel-btn">
               Cancelar
             </button>
             <button type="submit" disabled={loading} className="save-btn">
@@ -245,6 +341,6 @@ export default function ApplicationModal({ isOpen, onClose, onSave, applicationT
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 }

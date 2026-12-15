@@ -1,5 +1,4 @@
 import React, { useEffect, useId, useRef } from 'react';
-import '../App.css';
 import { AlertTriangle, AlertCircle, Info, X } from 'lucide-react';
 
 const VARIANT_CONFIG = {

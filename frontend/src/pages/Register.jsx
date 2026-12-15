@@ -58,10 +58,14 @@ export default function Register({ onNavigate, onRegisterSuccess }) {
     <div className="page-wrapper">
       {/* Top Header */}
       <header className="site-header">
-        <div className="logo-group" onClick={() => onNavigate('login')}>
+        <button
+          type="button"
+          className="logo-group logo-btn"
+          onClick={() => onNavigate('login')}
+        >
           <img src="/manta-logo.png" alt="Manta Logo" className="logo-image" />
           <span className="logo-text">Manta</span>
-        </div>
+        </button>
 
         <span className="header-tagline">SUA CARREIRA, EM MOVIMENTO</span>
       </header>
@@ -82,7 +86,7 @@ export default function Register({ onNavigate, onRegisterSuccess }) {
             <div className="benefit-row">
               <span className="benefit-badge">01</span>
               <div>
-                <h4 className="benefit-title">Todas as oportunidades, em um só lugar</h4>
+                <h2 className="benefit-title">Todas as oportunidades, em um só lugar</h2>
                 <p className="benefit-desc">Reúna vagas de diferentes plataformas no seu painel.</p>
               </div>
             </div>
@@ -90,7 +94,7 @@ export default function Register({ onNavigate, onRegisterSuccess }) {
             <div className="benefit-row">
               <span className="benefit-badge">02</span>
               <div>
-                <h4 className="benefit-title">Cada etapa sob controle</h4>
+                <h2 className="benefit-title">Cada etapa sob controle</h2>
                 <p className="benefit-desc">Acompanhe o status de cada processo seletivo.</p>
               </div>
             </div>
@@ -98,7 +102,7 @@ export default function Register({ onNavigate, onRegisterSuccess }) {
             <div className="benefit-row">
               <span className="benefit-badge">03</span>
               <div>
-                <h4 className="benefit-title">Tudo pronto para o próximo passo</h4>
+                <h2 className="benefit-title">Tudo pronto para o próximo passo</h2>
                 <p className="benefit-desc">Guarde currículos e anotações em cada candidatura.</p>
               </div>
             </div>
@@ -143,7 +147,7 @@ export default function Register({ onNavigate, onRegisterSuccess }) {
 
             {/* Alertas */}
             {errorMessage && (
-              <div className="notification-banner notification-error">
+              <div role="alert" className="notification-banner notification-error">
                 <AlertCircle size={16} />
                 <span>{errorMessage}</span>
               </div>
@@ -260,11 +264,7 @@ export default function Register({ onNavigate, onRegisterSuccess }) {
       {/* Page Footer */}
       <footer className="site-footer">
         <span>© 2026 Manta. Sua carreira, mais organizada.</span>
-        <div className="footer-nav">
-          <a href="#privacidade" onClick={(e) => e.preventDefault()}>Privacidade</a>
-          <a href="#termos" onClick={(e) => e.preventDefault()}>Termos de uso</a>
-          <a href="#idioma" onClick={(e) => e.preventDefault()}>PT-BR</a>
-        </div>
+        <span>PT-BR</span>
       </footer>
     </div>
   );

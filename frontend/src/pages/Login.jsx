@@ -68,10 +68,14 @@ export default function Login({ onNavigate, onLoginSuccess }) {
     <div className="page-wrapper">
       {/* Top Header */}
       <header className="site-header">
-        <div className="logo-group" onClick={() => onNavigate('login')}>
+        <button
+          type="button"
+          className="logo-group logo-btn"
+          onClick={() => onNavigate('login')}
+        >
           <img src="/manta-logo.png" alt="Manta Logo" className="logo-image" />
           <span className="logo-text">Manta</span>
-        </div>
+        </button>
 
         <div className="header-action-text">
           <span>Ainda não tem uma conta?</span>
@@ -136,13 +140,13 @@ export default function Login({ onNavigate, onLoginSuccess }) {
 
             {/* Alertas */}
             {errorMessage && (
-              <div className="notification-banner notification-error">
+              <div role="alert" className="notification-banner notification-error">
                 <AlertCircle size={16} />
                 <span>{errorMessage}</span>
               </div>
             )}
             {successMessage && (
-              <div className="notification-banner notification-success">
+              <div role="status" aria-live="polite" className="notification-banner notification-success">
                 <CheckCircle2 size={16} />
                 <span>{successMessage}</span>
               </div>
@@ -256,11 +260,7 @@ export default function Login({ onNavigate, onLoginSuccess }) {
       {/* Page Footer */}
       <footer className="site-footer">
         <span>© 2026 Manta — Gerenciador de Candidaturas. Todos os direitos reservados.</span>
-        <div className="footer-nav">
-          <a href="#privacidade" onClick={(e) => e.preventDefault()}>Privacidade</a>
-          <a href="#termos" onClick={(e) => e.preventDefault()}>Termos de uso</a>
-          <a href="#idioma" onClick={(e) => e.preventDefault()}>PT-BR</a>
-        </div>
+        <span>PT-BR</span>
       </footer>
     </div>
   );
