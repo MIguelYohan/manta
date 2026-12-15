@@ -57,7 +57,7 @@ export async function findById(userId, applicationId) {
  * Cria uma nova candidatura vinculada exclusivamente ao usuário informado.
  * 
  * @param {string} userId - ID do usuário autenticado.
- * @param {object} data - Dados da candidatura (company, description, url, status, priority, resumeUrl, notes).
+ * @param {object} data - Dados da candidatura (company, description, url, status, priority, resumeUrl, notes, specialTags).
  * @returns {Promise<object>} Candidatura criada.
  */
 export async function create(userId, data) {
@@ -68,7 +68,8 @@ export async function create(userId, data) {
         status,
         priority,
         resumeUrl,
-        notes
+        notes,
+        specialTags = []
     } = data;
 
     return await prisma.application.create({
@@ -80,7 +81,8 @@ export async function create(userId, data) {
             status,
             priority,
             resumeUrl,
-            notes
+            notes,
+            specialTags
         }
     });
 }

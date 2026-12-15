@@ -18,8 +18,12 @@ const ALLOWED_FIELDS = [
     'status',
     'priority',
     'resumeUrl',
-    'notes'
+    'notes',
+    'specialTags'
 ];
+
+const MAX_SPECIAL_TAGS = 5;
+const MAX_TAG_LENGTH = 40;
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
@@ -53,6 +57,61 @@ function isValidUrl(urlString) {
     } catch {
         return false;
     }
+}
+
+/**
+ * Valida e higieniza o array de tags especiais (specialTags).
+ *
+ * @param {unknown} rawTags
+ * @returns {{ status: "success" | "error", message?: string, tags?: string[] }}
+ */
+function validateSpecialTags(rawTags) {
+    if (rawTags === undefined || rawTags === null) {
+        return { status: 'success', tags: [] };
+    }
+
+    if (!Array.isArray(rawTags)) {
+        return {
+            status: 'error',
+            message: "O campo 'specialTags' deve ser um array de textos."
+        };
+    }
+
+    const sanitized = [];
+    const seen = new Set();
+
+    for (const item of rawTags) {
+        if (typeof item !== 'string') {
+            return {
+                status: 'error',
+                message: "Todos os itens de 'specialTags' devem ser strings."
+            };
+        }
+
+        const trimmed = item.trim();
+        if (!trimmed) continue;
+
+        if (trimmed.length > MAX_TAG_LENGTH) {
+            return {
+                status: 'error',
+                message: `Cada tag em 'specialTags' pode ter no máximo ${MAX_TAG_LENGTH} caracteres.`
+            };
+        }
+
+        if (!seen.has(trimmed)) {
+            seen.add(trimmed);
+            sanitized.push(trimmed);
+        }
+    }
+
+    if (sanitized.length > MAX_SPECIAL_TAGS) {
+        return {
+            status: 'error',
+            message: `O campo 'specialTags' pode conter no máximo ${MAX_SPECIAL_TAGS} tags.`
+        };
+    }
+
+    return { status: 'success', tags: sanitized };
 }
 
 /**
@@ -151,6 +210,12 @@ export function validateCreateApplication(data) {
         };
     }
 
+    // Campo opcional: specialTags
+    const tagsValidation = validateSpecialTags(data.specialTags);
+    if (tagsValidation.status === 'error') {
+        return tagsValidation;
+    }
+
     return {
         status: 'success',
         sanitizedData: {
@@ -160,7 +225,8 @@ export function validateCreateApplication(data) {
             status,
             priority,
             resumeUrl: data.resumeUrl ? data.resumeUrl.trim() : null,
-            notes: data.notes ? data.notes.trim() : null
+            notes: data.notes ? data.notes.trim() : null,
+            specialTags: tagsValidation.tags
         }
     };
 }
@@ -295,6 +361,15 @@ export function validateUpdateApplication(data) {
             };
         }
         sanitizedData.notes = data.notes ? data.notes.trim() : null;
+    }
+
+    // Atualização de specialTags
+    if (data.specialTags !== undefined) {
+        const tagsValidation = validateSpecialTags(data.specialTags);
+        if (tagsValidation.status === 'error') {
+            return tagsValidation;
+        }
+        sanitizedData.specialTags = tagsValidation.tags;
     }
 
     return {

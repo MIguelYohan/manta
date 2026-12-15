@@ -49,7 +49,7 @@ async function runApplicationTests() {
         });
         console.log(`[5] POST sem company com JWT: Status ${emptyCompanyRes.status} (esperado: 400)`);
 
-        // 6. Criar Candidatura Válida com JWT (POST /applications)
+        // 6. Criar Candidatura Válida com JWT (POST /applications) incluindo resumeUrl e specialTags
         const postRes = await fetch(baseUrl, {
             method: 'POST',
             headers: authHeaders,
@@ -59,11 +59,13 @@ async function runApplicationTests() {
                 url: 'https://careers.google.com/jobs/123',
                 status: 'in_progress',
                 priority: 3,
-                notes: 'Primeira fase do processo'
+                resumeUrl: 'https://drive.google.com/file/d/curriculo-teste',
+                notes: 'Primeira fase do processo',
+                specialTags: ['Remoto', 'TypeScript', '  Node.js ', 'Remoto']
             })
         });
         const postData = await postRes.json();
-        console.log(`[6] POST com JWT válido: Status ${postRes.status} | ID: ${postData.data?.id}`);
+        console.log(`[6] POST com JWT válido: Status ${postRes.status} | ID: ${postData.data?.id} | specialTags: ${JSON.stringify(postData.data?.specialTags)} | resumeUrl: ${postData.data?.resumeUrl}`);
 
         const applicationId = postData.data?.id;
 
@@ -83,11 +85,23 @@ async function runApplicationTests() {
             headers: authHeaders,
             body: JSON.stringify({
                 status: 'interview',
-                notes: 'Entrevista técnica agendada'
+                notes: 'Entrevista técnica agendada',
+                resumeUrl: 'https://drive.google.com/file/d/curriculo-atualizado',
+                specialTags: ['Híbrido', 'Go']
             })
         });
         const putData = await putRes.json();
-        console.log(`[9] PUT com JWT: Status ${putRes.status} | Novo Status: ${putData.data?.status}`);
+        console.log(`[9] PUT com JWT: Status ${putRes.status} | Novo Status: ${putData.data?.status} | specialTags: ${JSON.stringify(putData.data?.specialTags)}`);
+
+        // 9.1 Validação de specialTags inválido (deve retornar 400)
+        const invalidTagsRes = await fetch(`${baseUrl}/${applicationId}`, {
+            method: 'PUT',
+            headers: authHeaders,
+            body: JSON.stringify({
+                specialTags: 'nao-e-array'
+            })
+        });
+        console.log(`[9.1] PUT com specialTags inválido: Status ${invalidTagsRes.status} (esperado: 400)`);
 
         // 10. Excluir Candidatura com JWT (DELETE /applications/:id)
         const delRes = await fetch(`${baseUrl}/${applicationId}`, {

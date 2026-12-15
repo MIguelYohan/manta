@@ -271,7 +271,6 @@ manta/
 
 ## 8. Decisões Pendentes
 
-- Definir migração do schema do Prisma para inclusão dos campos nativos de `role`, `workModel`, `contractType`, `location` no MongoDB.
 - Definir melhor os diferentes tipos de status
 - Definir modelo de prioridades.
 - Definir integração com plataformas externas.
