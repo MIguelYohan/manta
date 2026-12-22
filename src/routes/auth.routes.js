@@ -5,6 +5,7 @@ import {
     googleLogin,
     googleCallback,
     getMe,
+    deleteAccount,
     logout
 } from '../controllers/auth.controller.js';
 import authMiddleware from '../middlewares/auth.middleware.js';
@@ -30,6 +31,9 @@ router.get('/google/callback', googleCallback);
 
 // Retorna os dados do usuário logado (requer autenticação por Cookie ou Bearer Token)
 router.get('/me', authMiddleware, getMe);
+
+// Exclui permanentemente a conta do usuário autenticado e suas candidaturas
+router.delete('/me', authMiddleware, deleteAccount);
 
 // Realiza o logout limpando o cookie de sessão
 router.post('/logout', logout);

@@ -64,6 +64,11 @@ export const authService = {
         method: 'GET'
     }),
 
+    // Exclui permanentemente a conta do usuário autenticado: DELETE /auth/me
+    deleteAccount: () => apiRequest('/auth/me', {
+        method: 'DELETE'
+    }),
+
     // Encerramento da sessão (limpa cookie): POST /auth/logout
     logout: () => apiRequest('/auth/logout', {
         method: 'POST'

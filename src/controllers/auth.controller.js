@@ -218,6 +218,41 @@ export async function getMe(req, res) {
 }
 
 /**
+ * Exclui permanentemente a conta do usuário autenticado e suas candidaturas.
+ */
+export async function deleteAccount(req, res) {
+    try {
+        const user = await UserModel.findById(req.user.id);
+
+        if (!user) {
+            return res.status(404).json({
+                status: 'error',
+                message: 'Usuário não encontrado.'
+            });
+        }
+
+        await UserModel.remove(user.id);
+
+        res.clearCookie('token', {
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: process.env.NODE_ENV === 'production'
+        });
+
+        return res.status(200).json({
+            status: 'success',
+            message: 'Conta excluída com sucesso.'
+        });
+    } catch (error) {
+        console.error('Erro ao excluir conta do usuário:', error);
+        return res.status(500).json({
+            status: 'error',
+            message: 'Erro interno ao excluir a conta.'
+        });
+    }
+}
+
+/**
  * Realiza o logout do usuário limpando o cookie de sessão.
  */
 export function logout(req, res) {
@@ -239,5 +274,6 @@ export default {
     googleLogin,
     googleCallback,
     getMe,
+    deleteAccount,
     logout
 };

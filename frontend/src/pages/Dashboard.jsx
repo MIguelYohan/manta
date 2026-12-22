@@ -11,6 +11,7 @@ import {
 import ApplicationCard, { STATUS_CONFIG } from '../components/ApplicationCard';
 import ApplicationModal from '../components/ApplicationModal';
 import AlertDialog from '../components/AlertDialog';
+import Profile from '../components/Profile';
 import { authService, applicationsService } from '../services/api';
 
 /**
@@ -28,6 +29,7 @@ export default function Dashboard({ user, onLogout }) {
   const [editingApplication, setEditingApplication] = useState(null);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [notification, setNotification] = useState(null);
 
   // Estados de Drag & Drop
@@ -383,6 +385,11 @@ export default function Dashboard({ user, onLogout }) {
     }
   };
 
+  const handleDeleteAccount = async () => {
+    await authService.deleteAccount();
+    if (onLogout) onLogout();
+  };
+
   // Filtragem local por busca e status
   const filteredApplications = applications.filter((app) => {
     const matchesSearch =
@@ -430,16 +437,23 @@ export default function Dashboard({ user, onLogout }) {
           </button>
 
           <div className="user-profile-controls">
-            <div className="user-info-pill">
+            <button
+              type="button"
+              className="user-info-pill"
+              onClick={() => setProfileOpen(true)}
+              aria-haspopup="dialog"
+              aria-label={`Abrir perfil de ${user?.name || user?.email || 'usuário'}`}
+              title="Abrir perfil"
+            >
               {user?.picture ? (
                 <img src={user.picture} alt={user.name || 'Foto'} className="header-avatar" />
               ) : (
-                <div className="header-avatar-placeholder">
+                <span className="header-avatar-placeholder">
                   {(user?.name || user?.email || 'M').charAt(0).toUpperCase()}
-                </div>
+                </span>
               )}
               <span className="user-display-name">{user?.name || user?.email}</span>
-            </div>
+            </button>
 
             <button
               onClick={handleSignout}
@@ -628,6 +642,14 @@ export default function Dashboard({ user, onLogout }) {
         onClose={() => setModalOpen(false)}
         onSave={handleSaveApplication}
         applicationToEdit={editingApplication}
+      />
+
+      {/* Overlay de Perfil do Usuário */}
+      <Profile
+        isOpen={profileOpen}
+        user={user}
+        onClose={() => setProfileOpen(false)}
+        onDeleteAccount={handleDeleteAccount}
       />
 
       {/* Alerta de Confirmação de Exclusão */}

@@ -139,6 +139,22 @@
   padding: 6px 14px 6px 8px;
   border-radius: 30px;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.user-info-pill:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.user-info-pill:active {
+  transform: scale(0.98);
 }
 
 .header-avatar {
@@ -1004,6 +1020,8 @@ dialog.manta-form-dialog::backdrop {
 
   .user-info-pill {
     padding: 4px;
+    min-width: 44px;
+    justify-content: center;
   }
 
   .btn-primary-add {
@@ -1027,7 +1045,8 @@ dialog.manta-form-dialog::backdrop {
   }
 
   .manta-form-dialog,
-  .manta-alert-dialog {
+  .manta-alert-dialog,
+  .manta-profile-dialog {
     width: calc(100% - 20px);
   }
 
@@ -1209,4 +1228,275 @@ dialog.manta-alert-dialog::backdrop {
 
 .alert-confirm-info:hover:not(:disabled) {
   background: var(--btn-primary-hover);
+}
+
+/* ==========================================================================
+   Perfil do Usuário — Overlay flutuante (<dialog> nativo)
+   ========================================================================== */
+
+dialog.manta-profile-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.manta-profile-dialog::backdrop {
+  background-color: rgba(8, 9, 13, 0.58);
+  backdrop-filter: blur(16px) saturate(125%);
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
+}
+
+.manta-profile-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: calc(100% - 32px);
+  max-width: 400px;
+  color: var(--text-primary);
+  overflow: visible;
+}
+
+.manta-profile-dialog[open] {
+  animation: profileDialogIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes profileDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.profile-card {
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: calc(100dvh - 32px);
+  padding: 20px 24px 24px;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(
+    180deg,
+    rgba(30, 33, 44, 0.94) 0%,
+    rgba(21, 22, 27, 0.96) 42%,
+    rgba(19, 20, 24, 0.97) 100%
+  );
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+}
+
+.profile-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 180px;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 100% at 15% 0%, rgba(59, 130, 246, 0.3), transparent 72%),
+    radial-gradient(55% 100% at 82% 0%, rgba(244, 63, 94, 0.2), transparent 70%),
+    radial-gradient(45% 80% at 50% 0%, rgba(139, 92, 246, 0.2), transparent 75%);
+}
+
+.profile-card > * {
+  position: relative;
+}
+
+.profile-card-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -8px;
+}
+
+.profile-close-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.profile-close-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.profile-close-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.profile-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  margin-bottom: 24px;
+}
+
+.profile-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  background: #23252e;
+  margin-bottom: 10px;
+}
+
+.profile-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 55%, #3b82f6 100%);
+  color: #ffffff;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.profile-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+}
+
+.profile-subtitle {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.profile-error {
+  margin-bottom: 14px;
+}
+
+.profile-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.profile-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.profile-detail-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.profile-detail-value {
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.profile-danger-note {
+  margin-bottom: 14px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.profile-delete-btn {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.profile-delete-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.26);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #ffffff;
+}
+
+.profile-delete-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.profile-delete-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .user-info-pill {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .profile-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .manta-profile-dialog[open] {
+    animation: none;
+  }
+
+  .user-info-pill,
+  .profile-close-btn,
+  .profile-delete-btn {
+    transition: none;
+  }
 }
