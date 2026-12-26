@@ -445,13 +445,7 @@ export default function Dashboard({ user, onLogout }) {
               aria-label={`Abrir perfil de ${user?.name || user?.email || 'usuário'}`}
               title="Abrir perfil"
             >
-              {user?.picture ? (
-                <img src={user.picture} alt={user.name || 'Foto'} className="header-avatar" />
-              ) : (
-                <span className="header-avatar-placeholder">
-                  {(user?.name || user?.email || 'M').charAt(0).toUpperCase()}
-                </span>
-              )}
+              <img src={user.picture} alt={user.name || 'Foto'} className="header-avatar" referrerPolicy="no-referrer"/>
               <span className="user-display-name">{user?.name || user?.email}</span>
             </button>
 

@@ -117,6 +117,7 @@ export default function Profile({ isOpen, user, onClose, onDeleteAccount }) {
                 alt={`Foto de ${displayName}`}
                 className="profile-avatar"
                 onError={() => setFailedPicture(user.picture)}
+                referrerPolicy="no-referrer"
               />
             ) : (
               <div className="profile-avatar profile-avatar-fallback" aria-hidden="true">
