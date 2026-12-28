@@ -254,7 +254,12 @@ manta/
     - `workModel` (Modelo de trabalho: Home Office, Presencial, Híbrido).
     - `contractType` (Tipo de contrato: Tempo integral, Meio período, PJ, CLT).
     - `location` (Localização da vaga, ex: "Brasília - DF").
-- Upload e gerenciamento de arquivos de currículo (no momento, a candidatura armazena apenas uma URL de currículo).
+- **Upload e gerenciamento de arquivos de currículo (Supabase Storage):**
+  - Middleware `multer` (`multipart/form-data` com `memoryStorage`) para separar o arquivo anexado (`req.file`) dos demais dados (`req.body`), com limite padronizado de **5 MB** e validação de tipos permitidos (`.pdf`, `.doc`, `.docx`).
+  - Service dedicado (`storage.service.js`) utilizando `@supabase/supabase-js` conectado a um **bucket privado** no Supabase Storage, armazenando o *path* do objeto no campo `resumeUrl` do Prisma.
+  - Compatibilidade de validação em `application.validator.js` para aceitar tanto `application/json` quanto `multipart/form-data`.
+  - Geração de *Signed URL* temporária (`GET /applications/:id/resume`) para acesso seguro aos currículos no bucket privado.
+  - Limpeza automática do arquivo no bucket ao excluir a candidatura (`DELETE /applications/:id`) ou ao substituir o currículo na atualização (`PUT /applications/:id`).
 - **Interface do Dashboard e Header Flutuante:**
   - Header estático no topo com branding completo.
   - Header flutuante em ilha com glassmorphism ativado automaticamente via `IntersectionObserver` quando o scroll ultrapassa o header estático.
