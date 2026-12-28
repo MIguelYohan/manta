@@ -279,3 +279,82 @@ manta/
 - Definir melhor os diferentes tipos de status
 - Definir modelo de prioridades.
 - Definir integração com plataformas externas.
+
+---
+
+## 9. Decisão Arquitetural: Upload de Currículos
+
+### 1. Contexto e problema
+
+Atualmente, o Manta utiliza `application/json` como formato padrão de comunicação entre frontend e backend.
+
+Com a implementação do upload de currículos utilizando Object Storage (Supabase Storage), surgiu a necessidade de transportar arquivos binários através das requisições HTTP.
+
+Existem dois formatos principais a considerar:
+
+- `application/json`: formato utilizado atualmente para transportar os dados das candidaturas.
+- `multipart/form-data`: permite transportar arquivos binários e campos de texto na mesma requisição, sem precisar converter o arquivo para Base64.
+
+O principal problema arquitetural é decidir como integrar o upload de currículos sem introduzir complexidade desnecessária na comunicação entre frontend e backend.
+
+### 2. Trade-offs envolvidos
+
+- **Padronização**: manter um único formato de comunicação facilita a compreensão, manutenção e previsibilidade dos contratos da API.
+- **Eficiência**: utilizar multipart evita a conversão do arquivo para Base64, reduzindo o tamanho do conteúdo transmitido em aproximadamente 33% em comparação com Base64.
+- **Separação de responsabilidades**: separar o upload da criação da candidatura permite que cada operação tenha uma responsabilidade específica.
+- **Complexidade**: múltiplos fluxos de comunicação podem exigir tratamentos diferentes no frontend e backend.
+- **Requisições HTTP**: separar o upload da criação exige duas requisições e introduz a necessidade de tratar arquivos enviados que não foram associados a uma candidatura.
+
+### 3. Alternativas consideradas
+
+#### Opção 1 — Unificar todas as requisições em JSON
+
+Todas as operações continuam utilizando `application/json`, inclusive a criação de candidaturas com currículo anexado. O arquivo precisaria ser convertido para Base64 antes de ser incluído no JSON.
+
+- **Vantagens:**
+  - Padronização completa do formato de comunicação.
+  - Não exige Multer para interpretar multipart.
+  - Mantém um único fluxo de processamento das requisições.
+- **Desvantagens:**
+  - A conversão para Base64 aumenta o tamanho do arquivo transmitido em aproximadamente 33%.
+  - Introduz processamento adicional para codificação e decodificação.
+  - Pode aumentar o consumo de memória durante o processamento.
+
+#### Opção 2 — Criar uma rota independente para upload
+
+Criar uma rota específica para receber e armazenar currículos, utilizando `multipart/form-data`.
+
+Fluxo proposto:
+1. Frontend envia o currículo para a rota de upload.
+2. Backend recebe o arquivo através do Multer.
+3. Backend envia o arquivo ao Supabase Storage.
+4. Backend retorna a referência do arquivo em JSON.
+5. Frontend utiliza essa referência na requisição de criação da candidatura, que continua utilizando `application/json`.
+
+- **Vantagens:**
+  - Mantém JSON como formato padrão das operações de negócio.
+  - Separa completamente o gerenciamento de arquivos da criação de candidaturas.
+  - Evita conversão para Base64.
+  - Permite reutilizar a funcionalidade de upload em outras partes do sistema.
+- **Desvantagens:**
+  - Exige duas requisições HTTP para criar uma candidatura com currículo.
+  - Exige tratamento de arquivos enviados, mas não associados a candidaturas.
+  - Introduz uma etapa adicional no fluxo do frontend.
+
+#### Opção 3 — Utilizar uma única rota com dois formatos de entrada
+
+A mesma rota de criação de candidaturas aceita dois formatos:
+- `application/json`: quando não existe currículo anexado.
+- `multipart/form-data`: quando existe currículo anexado.
+
+- **Vantagens:**
+  - Apenas uma requisição HTTP para criar a candidatura.
+  - Evita conversão para Base64.
+  - Mantém o upload e a criação da candidatura em uma única operação.
+- **Desvantagens:**
+  - A rota precisa interpretar dois formatos diferentes de entrada.
+  - O backend precisa tratar fluxos distintos de processamento.
+  - O frontend precisa implementar duas formas de montar e enviar a requisição.
+  - Aumenta a complexidade do contrato da API.
+
+> **Observação:** os dois formatos dizem respeito ao corpo da requisição (`Content-Type`). A resposta do servidor pode continuar padronizada em JSON nas duas situações.
