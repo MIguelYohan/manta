@@ -829,8 +829,13 @@ dialog.manta-form-dialog::backdrop {
   transition: color 0.2s;
 }
 
-.modal-close-btn:hover {
+.modal-close-btn:hover:not(:disabled) {
   color: #fff;
+}
+
+.modal-close-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .modal-form {
@@ -889,9 +894,14 @@ dialog.manta-form-dialog::backdrop {
   transition: all 0.2s;
 }
 
-.cancel-btn:hover {
+.cancel-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.05);
   color: #fff;
+}
+
+.cancel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .save-btn {
@@ -1303,8 +1313,8 @@ dialog.manta-profile-dialog::backdrop {
   pointer-events: none;
   background:
     radial-gradient(60% 100% at 15% 0%, rgba(59, 130, 246, 0.3), transparent 72%),
-    radial-gradient(55% 100% at 82% 0%, rgba(244, 63, 94, 0.2), transparent 70%),
-    radial-gradient(45% 80% at 50% 0%, rgba(139, 92, 246, 0.2), transparent 75%);
+    radial-gradient(55% 100% at 82% 0%, rgba(56, 189, 248, 0.17), transparent 70%),
+    radial-gradient(45% 80% at 50% 0%, rgba(99, 102, 241, 0.2), transparent 75%);
 }
 
 .profile-card > * {
@@ -1331,13 +1341,18 @@ dialog.manta-profile-dialog::backdrop {
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
-    border-color 0.2s ease;
+    border-color 0.2s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .profile-close-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.2);
   color: #ffffff;
+}
+
+.profile-close-btn:active:not(:disabled) {
+  transform: scale(0.94);
 }
 
 .profile-close-btn:disabled {
@@ -1357,6 +1372,7 @@ dialog.manta-profile-dialog::backdrop {
 .profile-avatar {
   width: 96px;
   height: 96px;
+  flex-shrink: 0;
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid rgba(255, 255, 255, 0.14);
@@ -1382,15 +1398,18 @@ dialog.manta-profile-dialog::backdrop {
   font-weight: 700;
   letter-spacing: -0.015em;
   color: #ffffff;
+  text-wrap: balance;
 }
 
 .profile-subtitle {
   font-size: 0.88rem;
   color: var(--text-secondary);
+  text-wrap: pretty;
 }
 
 .profile-error {
   margin-bottom: 14px;
+  border-radius: 14px;
 }
 
 .profile-details {
@@ -1433,10 +1452,11 @@ dialog.manta-profile-dialog::backdrop {
 
 .profile-danger-note {
   margin-bottom: 14px;
-  font-size: 0.78rem;
-  line-height: 1.5;
+  font-size: 0.8rem;
+  line-height: 1.55;
   color: var(--text-muted);
   text-align: center;
+  text-wrap: balance;
 }
 
 .profile-delete-btn {
@@ -1474,6 +1494,23 @@ dialog.manta-profile-dialog::backdrop {
 .profile-delete-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+@media (max-width: 420px) {
+  .profile-card {
+    padding: 18px 20px 22px;
+  }
+
+  .profile-detail-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 12px 14px;
+  }
+
+  .profile-detail-value {
+    text-align: left;
+  }
 }
 
 @media (pointer: coarse) {

@@ -35,6 +35,7 @@ export default function AlertDialog({
   onCancel
 }) {
   const dialogRef = useRef(null);
+  const cancelButtonRef = useRef(null);
   const pressedOutsideRef = useRef(false);
   const titleId = useId();
   const messageId = useId();
@@ -49,6 +50,7 @@ export default function AlertDialog({
 
     if (isOpen && !dialog.open) {
       dialog.showModal();
+      cancelButtonRef.current?.focus();
     } else if (!isOpen && dialog.open) {
       dialog.close();
     }
@@ -93,6 +95,7 @@ export default function AlertDialog({
       className="manta-alert-dialog"
       aria-labelledby={titleId}
       aria-describedby={messageId}
+      aria-busy={isLoading}
       closedby={isLoading ? 'none' : 'any'}
       onCancel={handleCancel}
       onPointerDown={handlePointerDown}
@@ -126,6 +129,7 @@ export default function AlertDialog({
 
         <div className="alert-dialog-footer">
           <button
+            ref={cancelButtonRef}
             type="button"
             className="cancel-btn"
             onClick={onCancel}

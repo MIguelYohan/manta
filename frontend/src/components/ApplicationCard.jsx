@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, memo } from 'react';
 import {
   Briefcase,
   Flame,
@@ -80,7 +80,7 @@ export const STATUS_CONFIG = {
  * Componente de Cartão de Candidatura Quadrado com suporte a Drag & Drop
  * O número ordinal (#1, #2...) reflete a prioridade ordenada no grid
  */
-export default function ApplicationCard({
+function ApplicationCard({
   application,
   index,
   onEdit,
@@ -343,3 +343,7 @@ export default function ApplicationCard({
     </div>
   );
 }
+
+ApplicationCard.displayName = 'ApplicationCard';
+
+export default memo(ApplicationCard);

@@ -1,12 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, Mail, Trash2, User as UserIcon, X } from 'lucide-react';
 import AlertDialog from './AlertDialog';
+import UserAvatar from './UserAvatar';
 
 export default function Profile({ isOpen, user, onClose, onDeleteAccount }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [failedPicture, setFailedPicture] = useState(null);
 
   const dialogRef = useRef(null);
   const pressedOutsideRef = useRef(false);
@@ -14,12 +14,8 @@ export default function Profile({ isOpen, user, onClose, onDeleteAccount }) {
 
   const displayName = (user?.name || '').trim() || 'Sem nome';
   const email = (user?.email || '').trim() || 'E-mail não informado';
-  const initials = displayName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
-  const showPicture = Boolean(user?.picture) && failedPicture !== user.picture;
+  const emailSegments = email.split(/([@.])/);
+  const avatarName = (user?.name || '').trim() || (user?.email || '').trim();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -75,13 +71,21 @@ export default function Profile({ isOpen, user, onClose, onDeleteAccount }) {
   };
 
   const handleConfirmDelete = async () => {
+    if (typeof onDeleteAccount !== 'function') {
+      setConfirmOpen(false);
+      setErrorMsg('Não foi possível excluir sua conta. Tente novamente.');
+      return;
+    }
+
     setIsDeleting(true);
     setErrorMsg('');
     try {
-      await onDeleteAccount?.();
+      await onDeleteAccount();
+      setConfirmOpen(false);
     } catch (err) {
       setConfirmOpen(false);
       setErrorMsg(err?.message || 'Não foi possível excluir sua conta. Tente novamente.');
+    } finally {
       setIsDeleting(false);
     }
   };
@@ -92,6 +96,7 @@ export default function Profile({ isOpen, user, onClose, onDeleteAccount }) {
         ref={dialogRef}
         className="manta-profile-dialog"
         aria-labelledby={titleId}
+        aria-busy={isDeleting}
         closedby={isDeleting ? 'none' : 'any'}
         onCancel={handleCancel}
         onPointerDown={handlePointerDown}
@@ -111,19 +116,13 @@ export default function Profile({ isOpen, user, onClose, onDeleteAccount }) {
           </div>
 
           <div className="profile-identity">
-            {showPicture ? (
-              <img
-                src={user.picture}
-                alt={`Foto de ${displayName}`}
-                className="profile-avatar"
-                onError={() => setFailedPicture(user.picture)}
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="profile-avatar profile-avatar-fallback" aria-hidden="true">
-                {initials}
-              </div>
-            )}
+            <UserAvatar
+              src={user?.picture}
+              name={avatarName}
+              alt={`Foto de ${displayName}`}
+              className="profile-avatar"
+              fallbackClassName="profile-avatar-fallback"
+            />
             <h1 id={titleId} className="profile-title">
               Seu perfil
             </h1>
@@ -150,7 +149,14 @@ export default function Profile({ isOpen, user, onClose, onDeleteAccount }) {
                 <Mail size={15} aria-hidden="true" />
                 <span>E-mail</span>
               </dt>
-              <dd className="profile-detail-value">{email}</dd>
+              <dd className="profile-detail-value">
+                {emailSegments.map((segment, index) => (
+                  <React.Fragment key={`${segment}-${index}`}>
+                    {segment}
+                    {(segment === '@' || segment === '.') && <wbr />}
+                  </React.Fragment>
+                ))}
+              </dd>
             </div>
           </dl>
 

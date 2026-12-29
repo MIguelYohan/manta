@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Plus,
   Search,
@@ -12,6 +12,7 @@ import ApplicationCard, { STATUS_CONFIG } from '../components/ApplicationCard';
 import ApplicationModal from '../components/ApplicationModal';
 import AlertDialog from '../components/AlertDialog';
 import Profile from '../components/Profile';
+import UserAvatar from '../components/UserAvatar';
 import { authService, applicationsService } from '../services/api';
 
 /**
@@ -35,11 +36,17 @@ export default function Dashboard({ user, onLogout }) {
   // Estados de Drag & Drop
   const [draggedCardId, setDraggedCardId] = useState(null);
   const [dragOverCardId, setDragOverCardId] = useState(null);
+  const draggedCardIdRef = useRef(null);
+  const applicationsRef = useRef(applications);
 
   // Estado e Referência para o Header Flutuante (transição suave quando o scroll passa do topo)
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false);
   const headerSentinelRef = useRef(null);
   const bgVideoRef = useRef(null);
+
+  useEffect(() => {
+    applicationsRef.current = applications;
+  }, [applications]);
 
   useEffect(() => {
     const sentinel = headerSentinelRef.current;
@@ -73,6 +80,7 @@ export default function Dashboard({ user, onLogout }) {
   // Limpa estados de arraste caso a janela perca foco durante o drag
   useEffect(() => {
     const clearDragState = () => {
+      draggedCardIdRef.current = null;
       setDraggedCardId(null);
       setDragOverCardId(null);
     };
@@ -105,6 +113,13 @@ export default function Dashboard({ user, onLogout }) {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const showNotification = useCallback((type, message) => {
+    setNotification({ type, message });
+    setTimeout(() => {
+      setNotification(null);
+    }, 3500);
+  }, []);
 
   // Carrega as candidaturas do usuário ao montar e ordena por prioridade ordinal
   const loadApplications = async () => {
@@ -153,13 +168,6 @@ export default function Dashboard({ user, onLogout }) {
   useEffect(() => {
     loadApplications();
   }, []);
-
-  const showNotification = (type, message) => {
-    setNotification({ type, message });
-    setTimeout(() => {
-      setNotification(null);
-    }, 3500);
-  };
 
   // Salvar (Criar ou Atualizar) — Opção 2: Sanitiza o payload para enviar apenas os campos aceitos pelo backend atual
   const handleSaveApplication = async (formData) => {
@@ -227,35 +235,39 @@ export default function Dashboard({ user, onLogout }) {
     }
   };
 
-  // Drag & Drop: Manipuladores para reordenação
-  const handleCardDragStart = (id) => {
+  // Drag & Drop: Manipuladores para reordenação (estáveis para o React.memo dos cards)
+  const handleCardDragStart = useCallback((id) => {
+    draggedCardIdRef.current = id;
     setDraggedCardId(id);
-  };
+  }, []);
 
-  const handleCardDragOver = (id) => {
-    if (draggedCardId !== id && dragOverCardId !== id) {
-      setDragOverCardId(id);
+  const handleCardDragOver = useCallback((id) => {
+    if (draggedCardIdRef.current !== id) {
+      setDragOverCardId((prev) => (prev === id ? prev : id));
     }
-  };
+  }, []);
 
-  const handleCardDrop = async (targetId, transferredSourceId) => {
-    const sourceId = transferredSourceId || draggedCardId;
+  const handleCardDrop = useCallback(async (targetId, transferredSourceId) => {
+    const sourceId = transferredSourceId || draggedCardIdRef.current;
     if (!sourceId || sourceId === targetId) {
+      draggedCardIdRef.current = null;
       setDraggedCardId(null);
       setDragOverCardId(null);
       return;
     }
 
-    const sourceIdx = applications.findIndex((a) => a.id === sourceId);
-    const targetIdx = applications.findIndex((a) => a.id === targetId);
+    const currentApplications = applicationsRef.current;
+    const sourceIdx = currentApplications.findIndex((a) => a.id === sourceId);
+    const targetIdx = currentApplications.findIndex((a) => a.id === targetId);
 
     if (sourceIdx === -1 || targetIdx === -1) {
+      draggedCardIdRef.current = null;
       setDraggedCardId(null);
       setDragOverCardId(null);
       return;
     }
 
-    const reordered = [...applications];
+    const reordered = [...currentApplications];
     const [moved] = reordered.splice(sourceIdx, 1);
     reordered.splice(targetIdx, 0, moved);
 
@@ -265,7 +277,9 @@ export default function Dashboard({ user, onLogout }) {
       priority: idx + 1
     }));
 
+    applicationsRef.current = updated;
     setApplications(updated);
+    draggedCardIdRef.current = null;
     setDraggedCardId(null);
     setDragOverCardId(null);
 
@@ -273,7 +287,7 @@ export default function Dashboard({ user, onLogout }) {
     try {
       const updates = updated
         .filter((app) => {
-          const original = applications.find((a) => a.id === app.id);
+          const original = currentApplications.find((a) => a.id === app.id);
           return !original || original.priority !== app.priority;
         })
         .map((app) => applicationsService.update(app.id, { priority: app.priority }));
@@ -284,20 +298,22 @@ export default function Dashboard({ user, onLogout }) {
     } catch (err) {
       console.error('Erro ao sincronizar prioridades:', err);
     }
-  };
+  }, []);
 
-  const handleCardDragEnd = () => {
+  const handleCardDragEnd = useCallback(() => {
+    draggedCardIdRef.current = null;
     setDraggedCardId(null);
     setDragOverCardId(null);
-  };
+  }, []);
 
   // Reordenação acessível por teclado/toque (botões de subir/descer prioridade)
-  const handleMovePriority = async (id, direction) => {
-    const sourceIdx = applications.findIndex((a) => a.id === id);
+  const handleMovePriority = useCallback(async (id, direction) => {
+    const currentApplications = applicationsRef.current;
+    const sourceIdx = currentApplications.findIndex((a) => a.id === id);
     const targetIdx = sourceIdx + direction;
-    if (sourceIdx === -1 || targetIdx < 0 || targetIdx >= applications.length) return;
+    if (sourceIdx === -1 || targetIdx < 0 || targetIdx >= currentApplications.length) return;
 
-    const reordered = [...applications];
+    const reordered = [...currentApplications];
     const [moved] = reordered.splice(sourceIdx, 1);
     reordered.splice(targetIdx, 0, moved);
 
@@ -306,12 +322,13 @@ export default function Dashboard({ user, onLogout }) {
       priority: idx + 1
     }));
 
+    applicationsRef.current = updated;
     setApplications(updated);
 
     try {
       const updates = updated
         .filter((app) => {
-          const original = applications.find((a) => a.id === app.id);
+          const original = currentApplications.find((a) => a.id === app.id);
           return !original || original.priority !== app.priority;
         })
         .map((app) => applicationsService.update(app.id, { priority: app.priority }));
@@ -322,10 +339,10 @@ export default function Dashboard({ user, onLogout }) {
     } catch (err) {
       console.error('Erro ao sincronizar prioridades:', err);
     }
-  };
+  }, []);
 
   // Atualizar apenas notas inline (ao sair do campo)
-  const handleUpdateNotes = async (id, newNotes) => {
+  const handleUpdateNotes = useCallback(async (id, newNotes) => {
     try {
       await applicationsService.update(id, { notes: newNotes });
       setApplications((prev) =>
@@ -335,12 +352,12 @@ export default function Dashboard({ user, onLogout }) {
     } catch (err) {
       showNotification('error', 'Não foi possível salvar a nota.');
     }
-  };
+  }, [showNotification]);
 
   // Abre o alerta de confirmação para exclusão
-  const handleDeleteApplication = (id) => {
+  const handleDeleteApplication = useCallback((id) => {
     setDeleteTargetId(id);
-  };
+  }, []);
 
   // Executa a exclusão após confirmação no AlertDialog
   const confirmDeleteApplication = async () => {
@@ -370,10 +387,10 @@ export default function Dashboard({ user, onLogout }) {
     setModalOpen(true);
   };
 
-  const handleOpenEditModal = (app) => {
+  const handleOpenEditModal = useCallback((app) => {
     setEditingApplication(app);
     setModalOpen(true);
-  };
+  }, []);
 
   const handleSignout = async () => {
     try {
@@ -391,16 +408,28 @@ export default function Dashboard({ user, onLogout }) {
   };
 
   // Filtragem local por busca e status
-  const filteredApplications = applications.filter((app) => {
-    const matchesSearch =
-      (app.company || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (app.role || app.description || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (app.location || '').toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredApplications = useMemo(() => {
+    const term = searchTerm.toLowerCase();
 
-    const matchesStatus = selectedStatus === 'ALL' || app.status === selectedStatus;
+    return applications.filter((app) => {
+      const matchesSearch =
+        (app.company || '').toLowerCase().includes(term) ||
+        (app.role || app.description || '').toLowerCase().includes(term) ||
+        (app.location || '').toLowerCase().includes(term);
 
-    return matchesSearch && matchesStatus;
-  });
+      const matchesStatus = selectedStatus === 'ALL' || app.status === selectedStatus;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [applications, searchTerm, selectedStatus]);
+
+  const statusCounts = useMemo(() => {
+    const counts = {};
+    for (const app of applications) {
+      counts[app.status] = (counts[app.status] || 0) + 1;
+    }
+    return counts;
+  }, [applications]);
 
   return (
     <>
@@ -445,7 +474,13 @@ export default function Dashboard({ user, onLogout }) {
               aria-label={`Abrir perfil de ${user?.name || user?.email || 'usuário'}`}
               title="Abrir perfil"
             >
-              <img src={user.picture} alt={user.name || 'Foto'} className="header-avatar" referrerPolicy="no-referrer"/>
+              <UserAvatar
+                src={user?.picture}
+                name={(user?.name || '').trim() || (user?.email || '').trim()}
+                alt=""
+                className="header-avatar"
+                fallbackClassName="header-avatar-placeholder"
+              />
               <span className="user-display-name">{user?.name || user?.email}</span>
             </button>
 
@@ -518,7 +553,7 @@ export default function Dashboard({ user, onLogout }) {
 
             {/* Abas individuais de status com SVG Icons correspondentes */}
             {Object.entries(STATUS_CONFIG).map(([key, config]) => {
-              const count = applications.filter((a) => a.status === key).length;
+              const count = statusCounts[key] || 0;
               const StatusSvg = config.icon;
               const isActive = selectedStatus === key;
               return (
